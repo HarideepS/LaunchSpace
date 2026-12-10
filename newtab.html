@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LaunchSpace</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="defaults.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="launchspace">
+    <header class="launchspace-header">
+      <h1>LaunchSpace</h1>
+      <form class="search-form" role="search" action="https://search.brave.com/search" method="get">
+        <label for="search-query">Search the web</label>
+        <input id="search-query" name="q" type="search" required>
+        <button type="submit">Search</button>
+      </form>
+    </header>
+
+    <div class="panel-toolbar">
+      <button id="open-appearance" type="button">Appearance</button>
+      <button id="export-backup" type="button">Export backup</button>
+      <button id="import-backup" type="button">Import backup</button>
+      <button id="add-panel" type="button">Add panel</button>
+      <p id="panel-status" role="status"></p>
+    </div>
+
+    <div class="panels">
+      <details class="panel" id="everyday" open>
+        <summary>Everyday</summary>
+        <ul class="shortcut-grid"></ul>
+      </details>
+
+      <details class="panel" id="career-hub" open>
+        <summary>Career Hub</summary>
+        <ul class="shortcut-grid"></ul>
+      </details>
+
+      <details class="panel" id="learning" open>
+        <summary>Learning</summary>
+        <ul class="shortcut-grid"></ul>
+      </details>
+    </div>
+  </main>
+
+  <dialog id="backup-editor" aria-labelledby="backup-title">
+    <form id="backup-form">
+      <h2 id="backup-title">Import backup</h2>
+      <p class="field-help" id="backup-help">Restoring a backup replaces your current panels, shortcuts, and appearance settings.</p>
+      <label for="backup-file">LaunchSpace JSON backup</label>
+      <input id="backup-file" type="file" accept=".json,application/json" aria-describedby="backup-help" required>
+      <p id="backup-status" role="status"></p>
+      <div class="shortcut-editor-actions">
+        <button id="cancel-backup" type="button">Cancel</button>
+        <button type="submit" disabled>Restore backup</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="appearance-editor" aria-labelledby="appearance-title">
+    <form id="appearance-form">
+      <h2 id="appearance-title">Appearance</h2>
+      <label for="wallpaper-file">Wallpaper image</label>
+      <input id="wallpaper-file" type="file" accept="image/jpeg,image/png,image/webp"
+             aria-describedby="wallpaper-help">
+      <p class="field-help" id="wallpaper-help">Choose a JPEG, PNG, or WebP image up to 2 MB.</p>
+      <label class="checkbox-label">
+        <input id="reset-wallpaper" type="checkbox">
+        Use default wallpaper
+      </label>
+      <label for="shortcut-spacing">Shortcut spacing <output id="spacing-value" for="shortcut-spacing"></output></label>
+      <input id="shortcut-spacing" type="range" min="4" max="32" step="1" value="12">
+      <label for="panel-transparency">Panel transparency <output id="transparency-value" for="panel-transparency"></output></label>
+      <input id="panel-transparency" type="range" min="0" max="100" step="1" value="22">
+      <p id="appearance-status" role="status"></p>
+      <div class="shortcut-editor-actions">
+        <button id="cancel-appearance" type="button">Cancel</button>
+        <button type="submit">Save appearance</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="panel-editor" aria-labelledby="panel-editor-title">
+    <form id="panel-form">
+      <h2 id="panel-editor-title">Add panel</h2>
+      <label for="panel-name">Panel name</label>
+      <input id="panel-name" name="name" required autofocus>
+      <p id="panel-editor-status" role="status"></p>
+      <div class="shortcut-editor-actions">
+        <button type="button" id="cancel-panel">Cancel</button>
+        <button type="submit">Save panel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="shortcut-editor" aria-labelledby="shortcut-editor-title">
+    <form id="shortcut-form">
+      <h2 id="shortcut-editor-title">Add shortcut</h2>
+      <label for="shortcut-label">Label</label>
+      <input id="shortcut-label" name="label" required autofocus>
+      <label for="shortcut-url">URL</label>
+      <input id="shortcut-url" name="url" type="url" placeholder="https://example.com" required>
+      <label for="shortcut-icon">Icon (optional)</label>
+      <input id="shortcut-icon" name="icon" maxlength="12" placeholder="Emoji or short text">
+      <p id="shortcut-editor-status" role="status"></p>
+      <div class="shortcut-editor-actions">
+        <button type="button" id="cancel-shortcut">Cancel</button>
+        <button type="submit">Save shortcut</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
