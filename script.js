@@ -4,6 +4,78 @@ const appearanceKey = settingsKey;
 const panelStorageKey = "launchspace.panels";
 const shortcutKeyPrefix = "launchspace.shortcuts.";
 
+const searchForm = document.querySelector(".search-form");
+const searchInput = document.getElementById("search-query");
+const searchHistory = document.getElementById("search-history");
+const recentQueries = document.getElementById("recent-queries");
+const searchHistoryStatus = document.getElementById("search-history-status");
+const searchHistoryKey = "launchspace.search-history";
+const searchHistoryLimit = 25;
+let searchPending = false;
+
+function readSearchHistory() {
+  try {
+    const entries = JSON.parse(localStorage.getItem(searchHistoryKey));
+    if (Array.isArray(entries)) {
+      return entries.filter(query => typeof query === "string" && query.trim()).slice(0, searchHistoryLimit);
+    }
+  } catch {
+    // Search remains available when local history cannot be read.
+  }
+  return [];
+}
+
+function refreshSearchHistory() {
+  const queries = readSearchHistory();
+  recentQueries.replaceChildren();
+  for (const query of queries) {
+    const item = document.createElement("li");
+    const runSearch = actionButton(query, "", () => {
+      searchInput.value = query;
+      searchForm.requestSubmit();
+    });
+    item.append(runSearch);
+    recentQueries.append(item);
+  }
+  searchHistory.hidden = queries.length === 0;
+  if (searchHistory.hidden) {
+    searchHistory.open = false;
+  }
+}
+
+searchForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const query = searchInput.value.trim();
+  if (!query || searchPending) {
+    return;
+  }
+
+  searchPending = true;
+  try {
+    await navigator.locks.request(searchHistoryKey, () => {
+      const previous = readSearchHistory().filter(entry => entry !== query);
+      localStorage.setItem(searchHistoryKey, JSON.stringify([query, ...previous].slice(0, searchHistoryLimit)));
+    });
+  } catch {
+    // A storage failure should still allow the search to go through.
+  } finally {
+    searchInput.value = query;
+    searchForm.submit();
+    searchPending = false;
+  }
+});
+
+document.getElementById("clear-search-history").addEventListener("click", async () => {
+  try {
+    await navigator.locks.request(searchHistoryKey, () => localStorage.removeItem(searchHistoryKey));
+    searchHistoryStatus.textContent = "";
+    refreshSearchHistory();
+    searchInput.focus();
+  } catch {
+    searchHistoryStatus.textContent = "Could not clear recent searches. Try again.";
+  }
+});
+
 function storedSnapshot(raw) {
   try {
     const saved = JSON.parse(raw);
@@ -39,6 +111,9 @@ const shortcutForm = document.getElementById("shortcut-form");
 const labelInput = shortcutForm.elements.label;
 const urlInput = shortcutForm.elements.url;
 const iconInput = shortcutForm.elements.icon;
+const shortcutPanelSelect = document.getElementById("shortcut-panel");
+const shortcutPanelField = document.getElementById("shortcut-panel-field");
+const addShortcutButton = document.getElementById("add-shortcut");
 const editorStatus = document.getElementById("shortcut-editor-status");
 const saveButton = shortcutForm.querySelector('[type="submit"]');
 const cancelButton = document.getElementById("cancel-shortcut");
@@ -84,21 +159,86 @@ function actionButton(text, label, onClick) {
   return button;
 }
 
-function openEditor(shortcuts, index, save) {
-  const shortcut = shortcuts[index];
-  activeEdit = { shortcuts, index, save };
+function renderShortcutIcon(link, icon, url, label) {
+  const badge = document.createElement("span");
+  badge.className = "shortcut-icon";
+  badge.setAttribute("aria-hidden", "true");
+  link.append(badge);
+
+  if (typeof icon === "string" && icon.trim()) {
+    badge.textContent = icon;
+    return;
+  }
+
+  const site = new URL(url);
+  const bundled = SHORTCUT_SITE_ICONS.get(site.hostname);
+  const sources = [new URL("/favicon.ico", site.origin).href];
+  if (bundled) {
+    sources.unshift(`icons/${bundled}.png`);
+  }
+  const hostname = site.hostname.replace(/\.$/, "");
+  const publicHost = /\.[a-z][a-z0-9-]*$/i.test(hostname) &&
+    !/\.(?:localhost|local|internal|lan|home|corp|test|invalid|example|onion|arpa)$/i.test(hostname);
+  if (publicHost && !site.port) {
+    const lookup = new URL("https://www.google.com/s2/favicons");
+    lookup.searchParams.set("domain", hostname);
+    lookup.searchParams.set("sz", "64");
+    sources.push(lookup.href);
+  }
+
+  badge.classList.add("shortcut-icon--site", "shortcut-icon--fallback");
+  badge.dataset.initial = Array.from(label.trim())[0].toUpperCase();
+  const image = document.createElement("img");
+  image.alt = "";
+  image.referrerPolicy = "no-referrer";
+  image.addEventListener("load", () => {
+    badge.classList.remove("shortcut-icon--fallback");
+    badge.replaceChildren(image);
+  }, { once: true });
+  let sourceIndex = 0;
+  image.addEventListener("error", () => {
+    sourceIndex++;
+    if (badge.isConnected && sourceIndex < sources.length) {
+      image.src = sources[sourceIndex];
+    }
+  });
+  image.src = sources[sourceIndex];
+}
+
+const shortcutFieldTitles = { label: "Rename shortcut", url: "Change shortcut URL", icon: "Change shortcut icon" };
+
+function populateShortcutPanels() {
+  shortcutPanelSelect.replaceChildren(...Array.from(panels.children, panel =>
+    new Option(panel.querySelector(".panel-title").textContent, panel.id)
+  ));
+}
+
+function openEditor(edit = null) {
+  const field = edit?.field;
+  const shortcut = edit?.entries[edit.index];
+  activeEdit = edit;
   document.getElementById("shortcut-editor-title").textContent =
-    shortcut ? "Edit shortcut" : "Add shortcut";
+    shortcutFieldTitles[field] ?? "Add shortcut";
   shortcutForm.reset();
   labelInput.setCustomValidity("");
   urlInput.setCustomValidity("");
   labelInput.value = shortcut?.label ?? "";
   urlInput.value = shortcut?.url ?? "";
   iconInput.value = shortcut?.icon ?? "";
+  shortcutPanelField.hidden = Boolean(edit);
+  shortcutPanelSelect.disabled = Boolean(edit);
+  if (!edit) {
+    populateShortcutPanels();
+  }
+  for (const input of [labelInput, urlInput, iconInput]) {
+    input.closest(".shortcut-field").hidden = Boolean(field && field !== input.name);
+  }
   editorStatus.textContent = "";
   shortcutEditor.showModal();
+  (field ? shortcutForm.elements.namedItem(field) : labelInput).focus();
 }
 
+addShortcutButton.addEventListener("click", () => openEditor());
 labelInput.addEventListener("input", () => labelInput.setCustomValidity(""));
 urlInput.addEventListener("input", () => urlInput.setCustomValidity(""));
 cancelButton.addEventListener("click", () => shortcutEditor.close());
@@ -122,7 +262,15 @@ shortcutForm.addEventListener("submit", async event => {
     return;
   }
 
-  const { shortcuts, index, save } = activeEdit;
+  const manager = activeEdit?.manager ?? shortcutManagers.get(shortcutPanelSelect.value);
+  if (!manager) {
+    populateShortcutPanels();
+    editorStatus.textContent = "Choose a panel and try again.";
+    shortcutPanelSelect.focus();
+    return;
+  }
+  const shortcuts = activeEdit?.entries ?? manager.entries;
+  const index = activeEdit?.index ?? shortcuts.length;
   const next = [...shortcuts];
   next[index] = { label, url };
   if (icon) {
@@ -131,14 +279,15 @@ shortcutForm.addEventListener("submit", async event => {
   saveButton.disabled = true;
   cancelButton.disabled = true;
   try {
-    const saved = await save(shortcuts, next, "Shortcut saved.");
+    const saved = await manager.save(shortcuts, next, "Shortcut saved.");
     if (saved === null) {
       editorStatus.textContent = "Could not save the shortcut. Try again.";
       return;
     }
     shortcutEditor.close();
     if (saved) {
-      saved.children[index]?.querySelector("button")?.focus();
+      manager.panel.open = true;
+      saved.children[index]?.querySelector("a")?.focus();
     }
   } finally {
     saveButton.disabled = false;
@@ -146,114 +295,240 @@ shortcutForm.addEventListener("submit", async event => {
   }
 });
 
+const shortcutMenu = document.getElementById("shortcut-menu");
+const settingsMenu = document.getElementById("settings-menu");
+let shortcutMenuTarget;
+let draggedShortcut;
+let dropMarker;
+
+async function saveShortcutChanges(changes, message) {
+  try {
+    return await navigator.locks.request(settingsKey, () => {
+      const settings = readSettings();
+      const names = readPanelNames(settings);
+      for (const { manager, previous } of changes) {
+        const current = readShortcuts(manager.key, manager.defaults, settings);
+        if (!names.has(manager.panel.id) || JSON.stringify(current) !== JSON.stringify(previous)) {
+          refreshSettings(settings);
+          panelStatus.textContent = "Shortcuts changed in another tab. Try again.";
+          return false;
+        }
+      }
+      for (const { manager, next } of changes) {
+        settings[manager.key] = JSON.stringify(next);
+      }
+      writeSettings(settings);
+      for (const { manager, next } of changes) {
+        manager.render(next);
+      }
+      panelStatus.textContent = message;
+      return true;
+    });
+  } catch {
+    panelStatus.textContent = "Could not save shortcuts. Try again.";
+    return null;
+  }
+}
+
+function openShortcutMenu(target, x, y) {
+  if (shortcutMenu.matches(":popover-open")) {
+    shortcutMenu.hidePopover();
+  }
+  shortcutMenuTarget = target;
+  target.link.focus({ preventScroll: true });
+  shortcutMenu.showPopover();
+  const { offsetWidth, offsetHeight } = shortcutMenu;
+  shortcutMenu.style.left = `${Math.max(4, Math.min(x, document.documentElement.clientWidth - offsetWidth - 4))}px`;
+  shortcutMenu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - offsetHeight - 4))}px`;
+  shortcutMenu.querySelector("button").focus();
+}
+
+shortcutMenu.addEventListener("click", async event => {
+  const button = event.target.closest("button");
+  if (!button || !shortcutMenuTarget) {
+    return;
+  }
+  const { manager, entries, index, link } = shortcutMenuTarget;
+  shortcutMenu.hidePopover();
+  if (!link.isConnected) {
+    return;
+  }
+  if (button.dataset.shortcutField) {
+    openEditor({ entries, index, manager, field: button.dataset.shortcutField });
+    return;
+  }
+  const next = entries.filter((_, position) => position !== index);
+  if (await manager.save(entries, next, "Shortcut deleted.")) {
+    const neighbor = manager.grid.children[Math.min(index, next.length - 1)];
+    (neighbor?.querySelector("a") ?? addShortcutButton).focus();
+  }
+});
+
+shortcutMenu.addEventListener("keydown", event => {
+  const items = Array.from(shortcutMenu.querySelectorAll("button"));
+  const current = items.indexOf(document.activeElement);
+  const next = {
+    ArrowDown: (current + 1) % items.length,
+    ArrowUp: (current + items.length - 1) % items.length,
+    Home: 0,
+    End: items.length - 1,
+  }[event.key];
+  if (next !== undefined) {
+    event.preventDefault();
+    items[next].focus();
+  }
+});
+
+function clearDropMarker() {
+  dropMarker?.classList.remove("drop-before", "drop-after", "drop-empty");
+  dropMarker = null;
+}
+
+function endShortcutDrag() {
+  draggedShortcut?.link.classList.remove("dragging");
+  draggedShortcut = null;
+  document.body.classList.remove("dragging-shortcut");
+  clearDropMarker();
+}
+
+function shortcutDropPosition(grid, x, y) {
+  let nearest;
+  let distance = Infinity;
+  for (const [index, tile] of Array.from(grid.children).entries()) {
+    const bounds = tile.getBoundingClientRect();
+    const dx = Math.max(bounds.left - x, x - bounds.right, 0);
+    const dy = Math.max(bounds.top - y, y - bounds.bottom, 0);
+    const candidate = dx ** 2 + dy ** 2;
+    if (candidate < distance) {
+      distance = candidate;
+      const after = y > bounds.bottom || (y >= bounds.top && x >= (bounds.left + bounds.right) / 2);
+      nearest = { index: index + Number(after), tile, marker: after ? "drop-after" : "drop-before" };
+    }
+  }
+  return nearest ?? { index: 0, tile: grid, marker: "drop-empty" };
+}
+
+async function moveShortcut(source, destination, insertionIndex) {
+  const { manager, entries, index } = source;
+  const remaining = [...entries];
+  const [shortcut] = remaining.splice(index, 1);
+  const samePanel = manager === destination;
+  const target = samePanel ? remaining : [...destination.entries];
+  const targetIndex = samePanel && insertionIndex > index ? insertionIndex - 1 : insertionIndex;
+  if (samePanel && targetIndex === index) {
+    return;
+  }
+  target.splice(targetIndex, 0, shortcut);
+  const changes = [{ manager, previous: entries, next: remaining }];
+  if (!samePanel) {
+    changes.push({ manager: destination, previous: destination.entries, next: target });
+  }
+  if (await saveShortcutChanges(changes, "Shortcut moved.")) {
+    destination.grid.children[targetIndex]?.querySelector("a")?.focus({ preventScroll: true });
+  }
+}
+
 function setupShortcuts(panel, defaults) {
   const grid = panel.querySelector(".shortcut-grid");
+  const count = panel.querySelector(".panel-count");
   const key = shortcutKeyPrefix + panel.id;
-  const manager = document.createElement("details");
-  manager.className = "shortcut-manager";
-  const heading = document.createElement("summary");
-  heading.textContent = "Manage shortcuts";
-  const controls = document.createElement("ul");
-  controls.className = "shortcut-controls";
-  const status = document.createElement("p");
-  status.className = "shortcut-status";
-  status.setAttribute("role", "status");
-  let shortcuts = defaults;
-  const add = actionButton("Add shortcut", "", () => openEditor(shortcuts, shortcuts.length, save));
-  manager.append(heading, add, controls, status);
-  panel.append(manager);
+  const manager = { panel, grid, key, defaults, entries: defaults, render, refresh, save };
 
   async function save(previous, next, message) {
-    try {
-      return await navigator.locks.request(settingsKey, () => {
-        const settings = readSettings();
-        const current = readShortcuts(key, defaults, settings);
-        if (!readPanelNames(settings).has(panel.id) || JSON.stringify(current) !== JSON.stringify(previous)) {
-          render(current);
-          status.textContent = "Shortcuts changed in another tab. Try again.";
-          add.focus();
-          return;
-        }
-        settings[key] = JSON.stringify(next);
-        writeSettings(settings);
-        render(next);
-        status.textContent = message;
-        return controls;
-      });
-    } catch {
-      status.textContent = "Could not save shortcuts. Try again.";
-      return null;
-    }
+    const saved = await saveShortcutChanges([{ manager, previous, next }], message);
+    return saved ? grid : saved;
   }
 
   function render(entries) {
-    shortcuts = entries;
+    manager.entries = entries;
+    count.textContent = `${entries.length} ${entries.length === 1 ? "shortcut" : "shortcuts"}`;
     grid.replaceChildren();
-    controls.replaceChildren();
-
     entries.forEach(({ label, url, icon }, index) => {
       const item = document.createElement("li");
       const link = document.createElement("a");
-      if (typeof icon === "string" && icon) {
-        const badge = document.createElement("span");
-        badge.className = "shortcut-icon";
-        badge.setAttribute("aria-hidden", "true");
-        badge.textContent = icon;
-        link.append(badge);
-      }
+      renderShortcutIcon(link, icon, url, label);
       const title = document.createElement("span");
       title.textContent = label;
       link.append(title);
       link.href = url;
-      item.append(link);
-      grid.append(item);
-
-      const row = document.createElement("li");
-      const name = document.createElement("span");
-      name.textContent = label;
-      const actions = document.createElement("div");
-      const edit = actionButton("Edit", `Edit ${label}`, () => openEditor(entries, index, save));
-      const remove = actionButton("Delete", `Delete ${label}`, async () => {
-        const next = entries.filter((_, position) => position !== index);
-        if (await save(entries, next, "Shortcut deleted.")) {
-          const neighbor = controls.children[Math.min(index, next.length - 1)];
-          (neighbor?.querySelector("button") ?? add).focus();
+      link.draggable = true;
+      link.setAttribute("aria-haspopup", "menu");
+      link.setAttribute("aria-keyshortcuts", "Shift+ArrowLeft Shift+ArrowRight");
+      const target = { manager, index, entries, link };
+      link.addEventListener("contextmenu", event => {
+        event.preventDefault();
+        const bounds = link.getBoundingClientRect();
+        openShortcutMenu(target, event.clientX || bounds.left, event.clientY || bounds.bottom);
+      });
+      link.addEventListener("keydown", event => {
+        if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+          event.preventDefault();
+          const bounds = link.getBoundingClientRect();
+          openShortcutMenu(target, bounds.left, bounds.bottom);
+        } else if (event.shiftKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+          event.preventDefault();
+          const insertion = event.key === "ArrowLeft" ? Math.max(0, index - 1) : Math.min(entries.length, index + 2);
+          void moveShortcut(target, manager, insertion);
         }
       });
-
-      function moveButton(text, offset) {
-        const destination = index + offset;
-        const button = actionButton(text, `${text}: ${label}`, async () => {
-          const next = [...entries];
-          [next[index], next[destination]] = [next[destination], next[index]];
-          if (await save(entries, next, "Shortcut moved.")) {
-            const rowButtons = controls.children[destination].querySelectorAll("button");
-            const movedButton = rowButtons[offset < 0 ? 1 : 2];
-            (movedButton.disabled ? rowButtons[0] : movedButton).focus();
-          }
-        });
-        button.disabled = destination < 0 || destination >= entries.length;
-        return button;
-      }
-
-      actions.append(edit, moveButton("Move earlier", -1), moveButton("Move later", 1), remove);
-      row.append(name, actions);
-      controls.append(row);
+      link.addEventListener("dragstart", event => {
+        draggedShortcut = target;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("application/x-launchspace-shortcut", String(index));
+        link.classList.add("dragging");
+        document.body.classList.add("dragging-shortcut");
+      });
+      link.addEventListener("dragend", endShortcutDrag);
+      item.append(link);
+      grid.append(item);
     });
   }
+
+  grid.addEventListener("dragover", event => {
+    if (!draggedShortcut) {
+      return;
+    }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    const { tile, marker } = shortcutDropPosition(grid, event.clientX, event.clientY);
+    clearDropMarker();
+    dropMarker = tile;
+    tile.classList.add(marker);
+  });
+  grid.addEventListener("dragleave", event => {
+    if (!grid.contains(event.relatedTarget)) {
+      clearDropMarker();
+    }
+  });
+  grid.addEventListener("drop", event => {
+    if (!draggedShortcut) {
+      return;
+    }
+    event.preventDefault();
+    const source = draggedShortcut;
+    const { index } = shortcutDropPosition(grid, event.clientX, event.clientY);
+    endShortcutDrag();
+    void moveShortcut(source, manager, index);
+  });
 
   function refresh(settings) {
     try {
       render(readShortcuts(key, defaults, settings));
     } catch {
       render(defaults);
-      status.textContent = "Saved shortcuts are unavailable.";
+      panelStatus.textContent = "Saved shortcuts are unavailable.";
     }
   }
 
   refresh();
-  return { key, refresh };
+  return manager;
 }
+
+settingsMenu.addEventListener("click", event => {
+  if (event.target.closest("button") && settingsMenu.matches(":popover-open")) {
+    settingsMenu.hidePopover();
+  }
+}, { capture: true });
 
 const panels = document.querySelector(".panels");
 const starterPanels = new Map(Array.from(panels.children, panel => [
@@ -295,7 +570,7 @@ function readPanelNames(settings = readSettings()) {
 function openPanelEditor(panel) {
   panelBeingRenamed = panel;
   document.getElementById("panel-editor-title").textContent = panel ? "Rename panel" : "Add panel";
-  panelNameInput.value = panel?.querySelector("summary").textContent ?? "";
+  panelNameInput.value = panel?.querySelector(".panel-title").textContent ?? "";
   panelNameInput.setCustomValidity("");
   panelEditorStatus.textContent = "";
   panelEditor.showModal();
@@ -325,14 +600,40 @@ function renderPanels(names) {
       panels.insertBefore(panel, panels.children[index] ?? null);
     }
     index++;
-    panel.querySelector("summary").textContent = name;
-
     if (!shortcutManagers.has(id)) {
-      const rename = actionButton("Rename panel", "Rename " + name, () => openPanelEditor(panel));
+      const summary = panel.querySelector("summary");
+      const title = document.createElement("span");
+      title.className = "panel-title";
+      title.id = `${id}-title`;
+      summary.setAttribute("aria-labelledby", title.id);
+      const heading = document.createElement("span");
+      heading.className = "panel-heading";
+      const details = document.createElement("span");
+      details.className = "panel-summary-end";
+      const count = document.createElement("span");
+      count.className = "panel-count";
+      count.id = `${id}-count`;
+      summary.setAttribute("aria-describedby", count.id);
+      const chevron = document.createElement("span");
+      chevron.className = "panel-chevron";
+      chevron.setAttribute("aria-hidden", "true");
+      const rename = actionButton("", "Rename " + name, event => {
+        event.stopPropagation();
+        event.preventDefault();
+        openPanelEditor(panel);
+      });
       rename.className = "rename-panel";
-      panel.append(rename);
+      rename.title = "Rename panel";
+      const pencil = document.createElement("img");
+      pencil.src = "icons/edit.svg";
+      pencil.alt = "";
+      rename.append(pencil);
+      heading.append(title, rename);
+      details.append(count, chevron);
+      summary.replaceChildren(heading, details);
       shortcutManagers.set(id, setupShortcuts(panel, DEFAULT_SHORTCUTS[id] ?? []));
     }
+    panel.querySelector(".panel-title").textContent = name;
     panel.querySelector(".rename-panel").setAttribute("aria-label", "Rename " + name);
   }
 }
@@ -400,6 +701,10 @@ panelForm.addEventListener("submit", async event => {
 
 const appearanceEditor = document.getElementById("appearance-editor");
 const appearanceForm = document.getElementById("appearance-form");
+const themeInput = document.getElementById("appearance-theme");
+const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+const supportedThemes = ["system", "light", "dark"];
+let selectedTheme = "system";
 const wallpaperInput = document.getElementById("wallpaper-file");
 const resetWallpaper = document.getElementById("reset-wallpaper");
 const spacingInput = document.getElementById("shortcut-spacing");
@@ -410,13 +715,34 @@ const appearanceStatus = document.getElementById("appearance-status");
 const cancelAppearance = document.getElementById("cancel-appearance");
 const saveAppearance = appearanceForm.querySelector('[type="submit"]');
 const defaultAppearance = {
+  theme: "system",
   wallpaper: "",
   spacing: Number(spacingInput.defaultValue),
   transparency: Number(transparencyInput.defaultValue),
 };
 const wallpaperData = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const maxWallpaperBytes = 2_000_000;
+const rotatingWallpapers = ["coastal-headlands.webp", "desert-at-dusk.webp"];
+const wallpaperRotationKey = "launchspace.wallpaper-rotation";
 let appearanceAtOpen = defaultAppearance;
+
+async function chooseRotatingWallpaper() {
+  let index;
+  try {
+    index = await navigator.locks.request(wallpaperRotationKey, () => {
+      const saved = Number(localStorage.getItem(wallpaperRotationKey));
+      const current = Number.isInteger(saved) && saved >= 0 ? saved % rotatingWallpapers.length : 0;
+      localStorage.setItem(wallpaperRotationKey, String((current + 1) % rotatingWallpapers.length));
+      return current;
+    });
+  } catch {
+    index = Math.floor(Math.random() * rotatingWallpapers.length);
+  }
+  document.documentElement.style.setProperty(
+    "--rotating-wallpaper",
+    `url("wallpapers/${rotatingWallpapers[index]}")`,
+  );
+}
 
 function savedRange(value, input) {
   return Number.isInteger(value) && value >= Number(input.min) && value <= Number(input.max)
@@ -429,6 +755,7 @@ function readAppearance(settings = readSettings()) {
   try {
     const saved = JSON.parse(raw);
     return {
+      theme: supportedThemes.includes(saved?.theme) ? saved.theme : defaultAppearance.theme,
       wallpaper: typeof saved?.wallpaper === "string" && wallpaperData.test(saved.wallpaper)
         ? saved.wallpaper
         : "",
@@ -440,12 +767,29 @@ function readAppearance(settings = readSettings()) {
   }
 }
 
-function applyAppearance({ wallpaper, spacing, transparency }) {
+function applyTheme(theme) {
+  selectedTheme = theme;
+  const mode = theme === "system" ? (systemTheme.matches ? "dark" : "light") : theme;
+  const root = document.documentElement;
+  if (root.dataset.theme === mode) {
+    return;
+  }
+  root.dataset.theme = mode;
+  const iconBase = `icons/launchspace-${mode}`;
+  document.getElementById("launchspace-logo").src = `${iconBase}-128.png`;
+  globalThis.chrome?.action?.setIcon({ path: { 16: `${iconBase}-16.png`, 32: `${iconBase}-32.png` } })
+    ?.catch(error => console.warn("Could not update the toolbar icon.", error));
+}
+
+systemTheme.addEventListener("change", () => applyTheme(selectedTheme));
+
+function applyAppearance({ wallpaper, spacing, transparency, theme }) {
+  applyTheme(theme);
   const style = document.documentElement.style;
   style.setProperty("--shortcut-gap", `${spacing}px`);
   style.setProperty("--panel-opacity", `${100 - transparency}%`);
   if (wallpaper) {
-    style.setProperty("--custom-wallpaper", `var(--wallpaper-shade), url("${wallpaper}")`);
+    style.setProperty("--custom-wallpaper", `url("${wallpaper}")`);
   } else {
     style.removeProperty("--custom-wallpaper");
   }
@@ -497,6 +841,7 @@ document.getElementById("open-appearance").addEventListener("click", () => {
   }
   spacingInput.value = appearanceAtOpen.spacing;
   transparencyInput.value = appearanceAtOpen.transparency;
+  themeInput.value = appearanceAtOpen.theme;
   updateAppearanceValues();
   appearanceEditor.showModal();
 });
@@ -532,6 +877,7 @@ appearanceForm.addEventListener("submit", async event => {
 
   const spacing = spacingInput.valueAsNumber;
   const transparency = transparencyInput.valueAsNumber;
+  const theme = themeInput.value;
   let wallpaper = resetWallpaper.checked ? "" : undefined;
   saveAppearance.disabled = true;
   cancelAppearance.disabled = true;
@@ -548,6 +894,7 @@ appearanceForm.addEventListener("submit", async event => {
       const settings = readSettings();
       const current = readAppearance(settings);
       const next = {
+        theme: theme === appearanceAtOpen.theme ? current.theme : theme,
         wallpaper: wallpaper ?? current.wallpaper,
         spacing: spacing === appearanceAtOpen.spacing ? current.spacing : spacing,
         transparency: transparency === appearanceAtOpen.transparency ? current.transparency : transparency,
@@ -655,10 +1002,11 @@ async function parseBackup(file) {
   const appearance = backup.appearance;
   if (!appearance || savedRange(appearance.spacing, spacingInput) !== appearance.spacing ||
       savedRange(appearance.transparency, transparencyInput) !== appearance.transparency ||
-      typeof appearance.wallpaper !== "string") {
+      typeof appearance.wallpaper !== "string" ||
+      (appearance.theme !== undefined && !supportedThemes.includes(appearance.theme))) {
     throw new Error("The backup contains invalid appearance settings.");
   }
-  const { wallpaper, spacing, transparency } = appearance;
+  const { wallpaper, spacing, transparency, theme = defaultAppearance.theme } = appearance;
   if (wallpaper) {
     if (wallpaper.length > Math.ceil(maxWallpaperBytes / 3) * 4 + 23 || !wallpaperData.test(wallpaper)) {
       throw new Error("The backup contains an invalid wallpaper.");
@@ -669,7 +1017,7 @@ async function parseBackup(file) {
       throw new Error("The wallpaper in this backup could not be opened.");
     }
   }
-  settings[appearanceKey] = JSON.stringify({ wallpaper, spacing, transparency });
+  settings[appearanceKey] = JSON.stringify({ wallpaper, spacing, transparency, theme });
   return { settings, panelCount: names.size, shortcutCount };
 }
 
@@ -734,9 +1082,19 @@ backupForm.addEventListener("submit", async event => {
   }
 });
 
+void chooseRotatingWallpaper();
+refreshSearchHistory();
 refreshAppearance();
 refreshPanels();
+window.addEventListener("pageshow", event => {
+  if (event.persisted) {
+    refreshSearchHistory();
+  }
+});
 window.addEventListener("storage", event => {
+  if (event.key === null || event.key === searchHistoryKey) {
+    refreshSearchHistory();
+  }
   if (event.key === settingsKey || event.key === null) {
     refreshSettings(readSettings(), storedSnapshot(event.oldValue));
   } else if ((event.key === panelStorageKey || event.key?.startsWith(shortcutKeyPrefix)) &&

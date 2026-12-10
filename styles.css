@@ -3,15 +3,33 @@
   font-family: system-ui, sans-serif;
   color: #f0f5ff;
   background-color: #101628;
-  --wallpaper:
+  --wallpaper-fallback:
     radial-gradient(ellipse at 12% 0%, #275778 0%, transparent 58%),
     radial-gradient(ellipse at 92% 14%, #52366c 0%, transparent 54%),
     linear-gradient(160deg, #17263f, #101628 78%);
-  --wallpaper-shade: linear-gradient(rgb(8 14 27 / 62%), rgb(8 14 27 / 62%));
+  --wallpaper-shade: linear-gradient(180deg, rgb(7 14 24 / 40%), rgb(7 14 24 / 16%) 56%, rgb(7 14 24 / 48%));
   --panel-opacity: 78%;
   --edge: rgb(210 227 255 / 22%);
   --shortcut-gap: 12px;
   --shortcut-min-width: 6rem;
+  --surface: #111c2c;
+  --panel-color: 15 23 42;
+  --muted-text: #c9defe;
+  --field: #101628;
+  --control-fill: rgb(210 227 255 / 10%);
+  --control-hover: rgb(210 227 255 / 18%);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  color: #172638;
+  --surface: #f4f8fd;
+  --panel-color: 244 248 253;
+  --edge: rgb(15 37 59 / 24%);
+  --muted-text: #284664;
+  --field: #fff;
+  --control-fill: rgb(247 251 255 / 84%);
+  --control-hover: rgb(190 215 238 / 55%);
 }
 
 * {
@@ -21,7 +39,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--custom-wallpaper, var(--wallpaper));
+  background-image: var(--wallpaper-shade), var(--custom-wallpaper, var(--rotating-wallpaper, var(--wallpaper-fallback)));
   background-position: center;
   background-size: cover;
   background-attachment: fixed;
@@ -29,52 +47,92 @@ body {
 }
 
 .launchspace {
+  --layout-spacing: 0.875rem;
+  --page-padding: 1rem;
+  --search-height: 3.25rem;
+  display: grid;
+  /* Start with Search centered, then let the panels push it down as they take up space. */
+  grid-template-rows: minmax(max(0px, calc(50dvh - var(--page-padding) - var(--layout-spacing) - var(--search-height) / 2)), max-content) auto;
+  align-content: start;
+  gap: var(--layout-spacing);
+  min-height: 100dvh;
   max-width: 90rem;
   margin-inline: auto;
-  padding: clamp(2rem, 8vh, 6rem) clamp(0.75rem, 4vw, 3rem) 2rem;
+  padding: var(--page-padding) clamp(0.75rem, 4vw, 3rem);
 }
 
 .launchspace-header {
-  max-width: 38rem;
-  margin: 0 auto clamp(2rem, 5vh, 4rem);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.125rem 0.25rem 0.75rem;
+  color: #f0f5ff;
 }
 
 h1 {
-  margin: 0 0 1.5rem;
-  font-size: clamp(2rem, 6vw, 3.75rem);
-  text-align: center;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px 6px #071018;
+}
+
+h1 img {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.search-dock {
+  grid-row: 2;
+  position: relative;
+  z-index: 1;
+  width: min(100%, 42rem);
+  margin-inline: auto;
 }
 
 .search-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   gap: 0.5rem;
+  min-height: var(--search-height);
+  padding: 0.375rem 0.375rem 0.375rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 2rem;
+  background: var(--surface);
+  box-shadow: 0 8px 26px rgb(3 9 16 / 34%);
 }
 
-.search-form label {
-  grid-column: 1 / -1;
-  font-size: 0.875rem;
-  color: #d5e1f6;
+.search-logo {
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
 }
 
 .search-form input,
 .search-form button {
-  min-height: 2.75rem;
-  padding: 0.625rem 0.875rem;
-  border: 1px solid var(--edge);
-  border-radius: 0.75rem;
+  min-height: 2.375rem;
+  border: 0;
+  border-radius: 1.5rem;
   font: inherit;
 }
 
 .search-form input {
   width: 100%;
-  background: rgb(15 23 42 / 78%);
+  min-width: 0;
+  padding: 0 0.375rem;
+  background: transparent;
   color: inherit;
 }
 
 .search-form button {
-  background: #c9defe;
-  color: #10213b;
+  padding: 0.375rem 0.875rem;
+  background: #d9e8ff;
+  color: #101c2b;
   font-weight: 650;
   cursor: pointer;
 }
@@ -83,33 +141,196 @@ h1 {
   background: #e0ecff;
 }
 
+.search-history {
+  margin-block-start: 0.375rem;
+  margin-inline-end: calc(0.375rem + 1px);
+  font-size: 0.8rem;
+}
+
+.search-history summary {
+  width: fit-content;
+  margin-inline-start: auto;
+  padding: 0.25rem 0.625rem;
+  border-radius: 1rem;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.search-history-content {
+  width: min(25rem, 100%);
+  margin-block-start: 0.375rem;
+  margin-inline-start: auto;
+  padding: 0.5rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.875rem;
+  background: var(--surface);
+  box-shadow: 0 8px 26px rgb(3 9 16 / 34%);
+}
+
+.search-history ul {
+  max-height: min(14rem, max(2rem, calc(50dvh - 8rem)));
+  overflow-y: auto;
+  margin: 0 0 0.375rem;
+  padding: 0;
+  list-style: none;
+}
+
+.search-history button {
+  display: block;
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.search-history button:hover {
+  background: var(--control-hover);
+}
+
+#clear-search-history,
+#search-history-status {
+  color: var(--muted-text);
+}
+
+#search-history-status {
+  margin: 0.375rem 0.5rem;
+}
+
+#search-history-status:empty {
+  display: none;
+}
+
 .panels {
   display: grid;
-  gap: 0.875rem;
+  gap: 0.625rem;
+}
+
+.header-actions {
+  display: flex;
+  flex: none;
+  gap: 0.375rem;
+  margin-inline-start: auto;
+}
+
+.header-action {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid rgb(210 227 255 / 28%);
+  border-radius: 50%;
+  background: #111c2c;
+  color: #e6efff;
+  font: 1.25rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.header-action:hover {
+  background: #30435e;
+}
+
+#add-shortcut::before,
+#add-shortcut::after {
+  content: "";
+  grid-area: 1 / 1;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+#add-shortcut::before {
+  width: 0.75rem;
+  height: 2px;
+}
+
+#add-shortcut::after {
+  width: 2px;
+  height: 0.75rem;
+}
+
+.settings-toggle img {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+#panel-status {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  text-shadow: 0 1px 6px #071018;
+}
+
+:is(.panel-toolbar, .shortcut-menu) {
+  position: fixed;
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+  margin: 0;
+  padding: 0.375rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: inherit;
+  box-shadow: 0 8px 26px rgb(3 9 16 / 34%);
+}
+
+:is(.panel-toolbar, .shortcut-menu):popover-open {
+  display: grid;
+  gap: 0.5rem;
 }
 
 .panel-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
+  inset: 3.6rem max(1rem, calc((100vw - 84rem) / 2)) auto auto;
+  max-height: calc(100dvh - 4rem);
+  overflow-y: auto;
 }
 
-.rename-panel {
-  margin: 0 1rem;
+.shortcut-menu {
+  inset: 0 auto auto 0;
+}
+
+.panel .rename-panel {
+  display: inline-grid;
+  width: 1.625rem;
+  min-height: 1.625rem;
+  place-items: center;
+  margin-inline-start: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  vertical-align: middle;
+}
+
+.rename-panel img {
+  display: block;
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+:root[data-theme="light"] .rename-panel img {
+  filter: brightness(0.28);
 }
 
 .panel {
   min-width: 0;
   border: 1px solid var(--edge);
   border-radius: 1rem;
-  background: rgb(15 23 42 / var(--panel-opacity));
+  background: rgb(var(--panel-color) / var(--panel-opacity));
+  box-shadow: 0 8px 26px rgb(3 9 16 / 16%);
 }
 
 .panel > summary {
-  padding: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.375rem 1rem;
   border-radius: inherit;
   font-weight: 650;
   cursor: pointer;
@@ -117,54 +338,131 @@ h1 {
 }
 
 .panel > summary:hover {
-  background: rgb(210 227 255 / 9%);
+  background: var(--control-hover);
 }
 
-.panel > summary::marker {
-  color: #a9caff;
+.panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.panel > summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.panel-heading,
+.panel-summary-end {
+  display: inline-flex;
+  align-items: center;
+}
+
+.panel-heading {
+  min-width: 0;
+}
+
+.panel-heading .rename-panel {
+  flex: none;
+}
+
+.panel-summary-end {
+  flex: none;
+  gap: 0.75rem;
+  color: var(--muted-text);
+}
+
+.panel-count {
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-chevron {
+  width: 0.42rem;
+  height: 0.42rem;
+  margin-inline-end: 0.125rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  rotate: -45deg;
+}
+
+.panel[open] > summary .panel-chevron {
+  rotate: 45deg;
 }
 
 .shortcut-grid {
-  /* Each column must take at least one tenth of the width left after nine gaps. */
-  --ten-column-width: calc((100% - 9 * var(--shortcut-gap)) / 10);
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(
-    min(100%, max(var(--shortcut-min-width), var(--ten-column-width))),
-    1fr
-  ));
+  /* Flex centers each row. The tiny rounding allowance keeps ten tiles on wide rows. */
+  --ten-column-width: calc((100% - 9 * var(--shortcut-gap)) / 10 - 0.02px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--shortcut-gap);
   margin: 0;
-  padding: 0 1rem 1rem;
+  padding: 0 1rem 0.625rem;
   list-style: none;
 }
 
 .shortcut-grid:empty {
-  display: none;
+  padding: 0;
 }
 
 .shortcut-grid li {
+  position: relative;
+  flex: 0 0 min(100%, max(var(--shortcut-min-width), var(--ten-column-width)));
   min-width: 0;
+}
+
+.dragging-shortcut .shortcut-grid:empty {
+  min-height: 3rem;
+  margin: 0 1rem 0.75rem;
+  border: 1px dashed var(--edge);
+  border-radius: 0.5rem;
+}
+
+.shortcut-grid.drop-empty {
+  outline: 2px solid #65a8ff;
+}
+
+.shortcut-grid .dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+.shortcut-grid :is(.drop-before, .drop-after)::after {
+  content: "";
+  position: absolute;
+  inset-block: 0.375rem;
+  width: 2px;
+  border-radius: 1px;
+  background: #65a8ff;
+  pointer-events: none;
+}
+
+.shortcut-grid .drop-before::after {
+  inset-inline-start: calc(var(--shortcut-gap) / -2);
+}
+
+.shortcut-grid .drop-after::after {
+  inset-inline-end: calc(var(--shortcut-gap) / -2);
 }
 
 .shortcut-grid a {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 0.375rem;
+  gap: 0.25rem;
   height: 100%;
-  min-height: 4.5rem;
-  padding: 0.5rem;
-  border: 1px solid var(--edge);
+  min-height: 3.75rem;
+  padding: 0.25rem;
   border-radius: 0.75rem;
-  background: rgb(210 227 255 / 7%);
   color: inherit;
+  font-size: 0.875rem;
   text-align: center;
   text-decoration: none;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
 .shortcut-grid a:hover {
-  background: rgb(210 227 255 / 16%);
+  background: var(--control-hover);
 }
 
 .shortcut-icon {
@@ -175,8 +473,33 @@ h1 {
   min-height: 2rem;
   padding: 0.125rem 0.375rem;
   border-radius: 0.5rem;
-  background: rgb(210 227 255 / 14%);
   font-size: 1.125rem;
+}
+
+.shortcut-icon--site {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+}
+
+.shortcut-icon--fallback {
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  color: var(--muted-text);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.shortcut-icon--fallback::before {
+  content: attr(data-initial);
+}
+
+.shortcut-icon--site img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0.45rem;
+  object-fit: contain;
+  pointer-events: none;
 }
 
 :focus-visible {
@@ -184,65 +507,34 @@ h1 {
   outline-offset: 3px;
 }
 
-.shortcut-manager {
-  margin: 0 1rem 1rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--edge);
-}
-
-.shortcut-manager summary {
-  width: fit-content;
-  cursor: pointer;
-  color: #c9defe;
-}
-
-.shortcut-manager > button {
-  margin-top: 0.75rem;
-}
-
-.shortcut-controls {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0;
-  list-style: none;
-}
-
-.shortcut-controls li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--edge);
-  overflow-wrap: anywhere;
-}
-
-.shortcut-controls li > div,
 .shortcut-editor-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem;
 }
 
-:is(.panel-toolbar, .panel, dialog) button {
+:is(.panel-toolbar, .shortcut-menu, .panel, dialog) button {
   min-height: 2.25rem;
   padding: 0.375rem 0.625rem;
   border: 1px solid var(--edge);
   border-radius: 0.5rem;
-  background: rgb(210 227 255 / 10%);
+  background: var(--control-fill);
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
 
-:is(.panel-toolbar, .panel, dialog) button:hover:not(:disabled) {
-  background: rgb(210 227 255 / 22%);
+:is(.panel-toolbar, .shortcut-menu, .panel, dialog) button:hover:not(:disabled) {
+  background: var(--control-hover);
 }
 
-:is(.panel-toolbar, .panel, dialog) button:disabled {
+:is(.panel-toolbar, .shortcut-menu, .panel, dialog) button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.shortcut-menu button {
+  text-align: left;
 }
 
 dialog {
@@ -250,7 +542,7 @@ dialog {
   padding: 1.25rem;
   border: 1px solid var(--edge);
   border-radius: 1rem;
-  background: #17233a;
+  background: var(--surface);
   color: inherit;
 }
 
@@ -267,13 +559,20 @@ dialog h2 {
   margin: 0 0 0.5rem;
 }
 
-:is(#shortcut-form, #panel-form) input {
+.shortcut-field:not([hidden]) {
+  display: grid;
+  gap: 0.5rem;
+}
+
+:is(#shortcut-form, #panel-form) input,
+#appearance-theme,
+#shortcut-panel {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--edge);
   border-radius: 0.5rem;
-  background: #101628;
+  background: var(--field);
   color: inherit;
   font: inherit;
 }
@@ -296,13 +595,13 @@ dialog h2 {
 
 #appearance-form output {
   float: right;
-  color: #c9defe;
+  color: var(--muted-text);
 }
 
 .field-help {
   margin: 0;
   font-size: 0.875rem;
-  color: #d5e1f6;
+  color: var(--muted-text);
 }
 
 .checkbox-label {
@@ -312,17 +611,14 @@ dialog h2 {
   margin-block: 0.25rem;
 }
 
-.shortcut-status,
 #shortcut-editor-status,
 #panel-editor-status,
-#panel-status,
 #appearance-status,
 #backup-status {
   margin: 0;
-  color: #c9defe;
+  color: var(--muted-text);
 }
 
-.shortcut-status:empty,
 #shortcut-editor-status:empty,
 #panel-editor-status:empty,
 #panel-status:empty,
@@ -331,16 +627,47 @@ dialog h2 {
   display: none;
 }
 
+@media (max-height: 430px) {
+  .launchspace {
+    --layout-spacing: 0.375rem;
+    --page-padding: 0.5rem;
+  }
+
+  .panel > summary {
+    padding-block: 0.125rem;
+  }
+
+  .shortcut-grid {
+    padding-bottom: 0.25rem;
+  }
+
+  .shortcut-grid a {
+    min-height: 2.75rem;
+    padding-block: 0.125rem;
+  }
+
+  .shortcut-icon--site {
+    width: 1.625rem;
+    height: 1.625rem;
+    min-width: 0;
+    min-height: 0;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .panel-chevron {
+    transition: rotate 180ms ease;
+  }
+
   @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
-    :is(.panel, .shortcut-manager)::details-content {
+    .panel::details-content {
       interpolate-size: allow-keywords;
       block-size: 0;
       overflow-y: clip;
       transition: block-size 220ms ease, content-visibility 220ms allow-discrete;
     }
 
-    :is(.panel, .shortcut-manager)[open]::details-content {
+    .panel[open]::details-content {
       block-size: auto;
     }
   }

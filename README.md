@@ -1,6 +1,6 @@
 # LaunchSpace
 
-LaunchSpace replaces Brave’s New Tab page with web search, collapsible shortcut panels, and a customizable wallpaper. It uses Manifest V3, HTML, CSS, and vanilla JavaScript. You can load the source folder directly with no build step or dependencies.
+LaunchSpace replaces Brave’s New Tab page with collapsible shortcut panels, Google Search, and rotating landscape wallpapers. It uses Manifest V3, HTML, CSS, and vanilla JavaScript. You can load the source folder directly with no build step or dependencies.
 
 ## Install in Brave
 
@@ -14,9 +14,12 @@ After updating the files, return to `brave://extensions`, click **Reload** on th
 
 ## Customize your new tab
 
-- Open **Manage shortcuts** in a panel to add, edit, delete, or reorder shortcuts. You can give each shortcut an emoji or short text icon.
-- Use **Add panel** to create a panel or **Rename panel** to change its name.
-- Open **Appearance** to change the wallpaper, shortcut spacing, or panel transparency.
+- Use the plus beside the settings gear to add a shortcut and choose its panel. Right-click a shortcut for its name, URL, icon, and delete actions. Drag a shortcut to reorder it or move it into another panel.
+- Shortcuts pick up site icons automatically. When a site's own favicon is unavailable, LaunchSpace can look up its hostname through Google's favicon service. Custom shortcut icons take priority.
+- With a shortcut focused, press Shift+F10 for its actions or Shift+Left and Shift+Right to reorder it within its panel.
+- Use **Add panel** to create a panel or the pencil beside a panel name to rename it.
+- Open the gear menu for appearance, backups, and new panels. **Appearance** has theme, wallpaper, spacing, and transparency settings.
+- The Google search bar sits near the center and moves below the panels as they expand. **Recent searches** lets you repeat or clear searches saved by LaunchSpace on this device.
 - Use **Export backup** to download your settings as JSON. **Import backup** restores a saved file and replaces the current LaunchSpace settings.
 
 LaunchSpace saves settings locally in your Brave profile.
