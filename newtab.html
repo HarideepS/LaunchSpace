@@ -66,6 +66,7 @@
   </main>
 
   <div id="shortcut-menu" class="shortcut-menu" popover aria-label="Shortcut actions" role="menu">
+    <button type="button" role="menuitem" id="add-panel-shortcut" hidden>Add shortcut</button>
     <button type="button" role="menuitem" data-shortcut-field="label">Rename</button>
     <button type="button" role="menuitem" data-shortcut-field="url">Change URL</button>
     <button type="button" role="menuitem" data-shortcut-field="icon">Change icon</button>
@@ -105,6 +106,8 @@
       </label>
       <label for="shortcut-spacing">Shortcut spacing <output id="spacing-value" for="shortcut-spacing"></output></label>
       <input id="shortcut-spacing" type="range" min="4" max="32" step="1" value="12">
+      <label for="shortcut-icon-size">Icon size <output id="icon-size-value" for="shortcut-icon-size"></output></label>
+      <input id="shortcut-icon-size" type="range" min="20" max="48" step="1" value="32">
       <label for="panel-transparency">Panel transparency <output id="transparency-value" for="panel-transparency"></output></label>
       <input id="panel-transparency" type="range" min="0" max="100" step="1" value="22">
       <p id="appearance-status" role="status"></p>

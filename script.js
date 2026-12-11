@@ -215,10 +215,11 @@ function populateShortcutPanels() {
 
 function openEditor(edit = null) {
   const field = edit?.field;
-  const shortcut = edit?.entries[edit.index];
+  const shortcut = edit?.entries?.[edit.index];
   activeEdit = edit;
   document.getElementById("shortcut-editor-title").textContent =
-    shortcutFieldTitles[field] ?? "Add shortcut";
+    shortcutFieldTitles[field] ??
+    (edit ? `Add shortcut to ${edit.manager.panel.querySelector(".panel-title").textContent}` : "Add shortcut");
   shortcutForm.reset();
   labelInput.setCustomValidity("");
   urlInput.setCustomValidity("");
@@ -335,12 +336,16 @@ function openShortcutMenu(target, x, y) {
     shortcutMenu.hidePopover();
   }
   shortcutMenuTarget = target;
+  for (const item of shortcutMenu.querySelectorAll("button")) {
+    item.hidden = (item.id === "add-panel-shortcut") !== Boolean(target.panelMenu);
+  }
+  shortcutMenu.setAttribute("aria-label", target.panelMenu ? "Panel actions" : "Shortcut actions");
   target.link.focus({ preventScroll: true });
   shortcutMenu.showPopover();
   const { offsetWidth, offsetHeight } = shortcutMenu;
   shortcutMenu.style.left = `${Math.max(4, Math.min(x, document.documentElement.clientWidth - offsetWidth - 4))}px`;
   shortcutMenu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - offsetHeight - 4))}px`;
-  shortcutMenu.querySelector("button").focus();
+  shortcutMenu.querySelector("button:not([hidden])").focus();
 }
 
 shortcutMenu.addEventListener("click", async event => {
@@ -351,6 +356,10 @@ shortcutMenu.addEventListener("click", async event => {
   const { manager, entries, index, link } = shortcutMenuTarget;
   shortcutMenu.hidePopover();
   if (!link.isConnected) {
+    return;
+  }
+  if (button.id === "add-panel-shortcut") {
+    openEditor({ manager });
     return;
   }
   if (button.dataset.shortcutField) {
@@ -365,7 +374,7 @@ shortcutMenu.addEventListener("click", async event => {
 });
 
 shortcutMenu.addEventListener("keydown", event => {
-  const items = Array.from(shortcutMenu.querySelectorAll("button"));
+  const items = Array.from(shortcutMenu.querySelectorAll("button:not([hidden])"));
   const current = items.indexOf(document.activeElement);
   const next = {
     ArrowDown: (current + 1) % items.length,
@@ -631,7 +640,22 @@ function renderPanels(names) {
       heading.append(title, rename);
       details.append(count, chevron);
       summary.replaceChildren(heading, details);
-      shortcutManagers.set(id, setupShortcuts(panel, DEFAULT_SHORTCUTS[id] ?? []));
+      const manager = setupShortcuts(panel, DEFAULT_SHORTCUTS[id] ?? []);
+      shortcutManagers.set(id, manager);
+      summary.title = "Right-click to add a shortcut to this panel";
+      summary.setAttribute("aria-haspopup", "menu");
+      const panelMenu = { manager, link: summary, panelMenu: true };
+      const showPanelMenu = event => {
+        event.preventDefault();
+        const bounds = summary.getBoundingClientRect();
+        openShortcutMenu(panelMenu, event.clientX || bounds.left, event.clientY || bounds.bottom);
+      };
+      summary.addEventListener("contextmenu", showPanelMenu);
+      summary.addEventListener("keydown", event => {
+        if (event.target === summary && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
+          showPanelMenu(event);
+        }
+      });
     }
     panel.querySelector(".panel-title").textContent = name;
     panel.querySelector(".rename-panel").setAttribute("aria-label", "Rename " + name);
@@ -708,8 +732,10 @@ let selectedTheme = "system";
 const wallpaperInput = document.getElementById("wallpaper-file");
 const resetWallpaper = document.getElementById("reset-wallpaper");
 const spacingInput = document.getElementById("shortcut-spacing");
+const iconSizeInput = document.getElementById("shortcut-icon-size");
 const transparencyInput = document.getElementById("panel-transparency");
 const spacingValue = document.getElementById("spacing-value");
+const iconSizeValue = document.getElementById("icon-size-value");
 const transparencyValue = document.getElementById("transparency-value");
 const appearanceStatus = document.getElementById("appearance-status");
 const cancelAppearance = document.getElementById("cancel-appearance");
@@ -718,6 +744,7 @@ const defaultAppearance = {
   theme: "system",
   wallpaper: "",
   spacing: Number(spacingInput.defaultValue),
+  iconSize: Number(iconSizeInput.defaultValue),
   transparency: Number(transparencyInput.defaultValue),
 };
 const wallpaperData = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -760,6 +787,7 @@ function readAppearance(settings = readSettings()) {
         ? saved.wallpaper
         : "",
       spacing: savedRange(saved?.spacing, spacingInput),
+      iconSize: savedRange(saved?.iconSize, iconSizeInput),
       transparency: savedRange(saved?.transparency, transparencyInput),
     };
   } catch {
@@ -783,10 +811,11 @@ function applyTheme(theme) {
 
 systemTheme.addEventListener("change", () => applyTheme(selectedTheme));
 
-function applyAppearance({ wallpaper, spacing, transparency, theme }) {
+function applyAppearance({ wallpaper, spacing, iconSize, transparency, theme }) {
   applyTheme(theme);
   const style = document.documentElement.style;
   style.setProperty("--shortcut-gap", `${spacing}px`);
+  style.setProperty("--shortcut-icon-size", `${iconSize}px`);
   style.setProperty("--panel-opacity", `${100 - transparency}%`);
   if (wallpaper) {
     style.setProperty("--custom-wallpaper", `url("${wallpaper}")`);
@@ -805,6 +834,7 @@ function refreshAppearance(settings) {
 
 function updateAppearanceValues() {
   spacingValue.value = `${spacingInput.value} px`;
+  iconSizeValue.value = `${iconSizeInput.value} px`;
   transparencyValue.value = `${transparencyInput.value}%`;
 }
 
@@ -840,12 +870,14 @@ document.getElementById("open-appearance").addEventListener("click", () => {
     appearanceStatus.textContent = "Saved appearance settings are unavailable.";
   }
   spacingInput.value = appearanceAtOpen.spacing;
+  iconSizeInput.value = appearanceAtOpen.iconSize;
   transparencyInput.value = appearanceAtOpen.transparency;
   themeInput.value = appearanceAtOpen.theme;
   updateAppearanceValues();
   appearanceEditor.showModal();
 });
 spacingInput.addEventListener("input", updateAppearanceValues);
+iconSizeInput.addEventListener("input", updateAppearanceValues);
 transparencyInput.addEventListener("input", updateAppearanceValues);
 wallpaperInput.addEventListener("change", () => {
   if (wallpaperInput.files.length) {
@@ -876,6 +908,7 @@ appearanceForm.addEventListener("submit", async event => {
   }
 
   const spacing = spacingInput.valueAsNumber;
+  const iconSize = iconSizeInput.valueAsNumber;
   const transparency = transparencyInput.valueAsNumber;
   const theme = themeInput.value;
   let wallpaper = resetWallpaper.checked ? "" : undefined;
@@ -897,6 +930,7 @@ appearanceForm.addEventListener("submit", async event => {
         theme: theme === appearanceAtOpen.theme ? current.theme : theme,
         wallpaper: wallpaper ?? current.wallpaper,
         spacing: spacing === appearanceAtOpen.spacing ? current.spacing : spacing,
+        iconSize: iconSize === appearanceAtOpen.iconSize ? current.iconSize : iconSize,
         transparency: transparency === appearanceAtOpen.transparency ? current.transparency : transparency,
       };
       settings[appearanceKey] = JSON.stringify(next);
@@ -1001,12 +1035,13 @@ async function parseBackup(file) {
 
   const appearance = backup.appearance;
   if (!appearance || savedRange(appearance.spacing, spacingInput) !== appearance.spacing ||
+      (appearance.iconSize !== undefined && savedRange(appearance.iconSize, iconSizeInput) !== appearance.iconSize) ||
       savedRange(appearance.transparency, transparencyInput) !== appearance.transparency ||
       typeof appearance.wallpaper !== "string" ||
       (appearance.theme !== undefined && !supportedThemes.includes(appearance.theme))) {
     throw new Error("The backup contains invalid appearance settings.");
   }
-  const { wallpaper, spacing, transparency, theme = defaultAppearance.theme } = appearance;
+  const { wallpaper, spacing, iconSize = defaultAppearance.iconSize, transparency, theme = defaultAppearance.theme } = appearance;
   if (wallpaper) {
     if (wallpaper.length > Math.ceil(maxWallpaperBytes / 3) * 4 + 23 || !wallpaperData.test(wallpaper)) {
       throw new Error("The backup contains an invalid wallpaper.");
@@ -1017,7 +1052,7 @@ async function parseBackup(file) {
       throw new Error("The wallpaper in this backup could not be opened.");
     }
   }
-  settings[appearanceKey] = JSON.stringify({ wallpaper, spacing, transparency, theme });
+  settings[appearanceKey] = JSON.stringify({ wallpaper, spacing, iconSize, transparency, theme });
   return { settings, panelCount: names.size, shortcutCount };
 }
 

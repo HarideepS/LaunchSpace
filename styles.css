@@ -12,6 +12,7 @@
   --edge: rgb(210 227 255 / 22%);
   --shortcut-gap: 12px;
   --shortcut-min-width: 6rem;
+  --shortcut-icon-size: 32px;
   --surface: #111c2c;
   --panel-color: 15 23 42;
   --muted-text: #c9defe;
@@ -469,16 +470,16 @@ h1 img {
   display: grid;
   place-items: center;
   max-width: 100%;
-  min-width: 2rem;
-  min-height: 2rem;
+  min-width: var(--shortcut-icon-size);
+  min-height: var(--shortcut-icon-size);
   padding: 0.125rem 0.375rem;
   border-radius: 0.5rem;
-  font-size: 1.125rem;
+  font-size: calc(var(--shortcut-icon-size) * 0.5625);
 }
 
 .shortcut-icon--site {
-  width: 2rem;
-  height: 2rem;
+  width: var(--shortcut-icon-size);
+  height: var(--shortcut-icon-size);
   padding: 0;
 }
 
@@ -486,7 +487,7 @@ h1 img {
   border: 1px solid var(--edge);
   background: var(--surface);
   color: var(--muted-text);
-  font-size: 0.875rem;
+  font-size: calc(var(--shortcut-icon-size) * 0.4375);
   font-weight: 650;
 }
 
@@ -646,12 +647,6 @@ dialog h2 {
     padding-block: 0.125rem;
   }
 
-  .shortcut-icon--site {
-    width: 1.625rem;
-    height: 1.625rem;
-    min-width: 0;
-    min-height: 0;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

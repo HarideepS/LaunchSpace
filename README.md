@@ -14,11 +14,11 @@ After updating the files, return to `brave://extensions`, click **Reload** on th
 
 ## Customize your new tab
 
-- Use the plus beside the settings gear to add a shortcut and choose its panel. Right-click a shortcut for its name, URL, icon, and delete actions. Drag a shortcut to reorder it or move it into another panel.
+- Right-click a panel header and choose **Add shortcut** to add directly to that panel. Use the plus beside the settings gear to choose a panel manually. Right-click a shortcut for its name, URL, icon, and delete actions. Drag a shortcut to reorder it or move it into another panel.
 - Shortcuts pick up site icons automatically. When a site's own favicon is unavailable, LaunchSpace can look up its hostname through Google's favicon service. Custom shortcut icons take priority.
 - With a shortcut focused, press Shift+F10 for its actions or Shift+Left and Shift+Right to reorder it within its panel.
 - Use **Add panel** to create a panel or the pencil beside a panel name to rename it.
-- Open the gear menu for appearance, backups, and new panels. **Appearance** has theme, wallpaper, spacing, and transparency settings.
+- Open the gear menu for appearance, backups, and new panels. **Appearance** has theme, wallpaper, spacing, icon size, and transparency settings.
 - The Google search bar sits near the center and moves below the panels as they expand. **Recent searches** lets you repeat or clear searches saved by LaunchSpace on this device.
 - Use **Export backup** to download your settings as JSON. **Import backup** restores a saved file and replaces the current LaunchSpace settings.
 
