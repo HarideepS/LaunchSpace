@@ -2,6 +2,37 @@
 
 LaunchSpace replaces Brave’s New Tab page with collapsible shortcut panels, Google Search, and rotating landscape wallpapers. It uses Manifest V3, HTML, CSS, and vanilla JavaScript. You can load the source folder directly with no build step or dependencies.
 
+## Before and after
+
+### Before · Original Brave New Tab
+
+![Brave’s original New Tab page in a clean profile](docs/screenshots/before-brave.png)
+
+### After · LaunchSpace v0.2.0
+
+![LaunchSpace with organized shortcut panels and Google Search](docs/screenshots/after-launchspace.png)
+
+<details>
+<summary>More LaunchSpace screenshots</summary>
+
+#### Collapsed panels
+
+![LaunchSpace with all shortcut panels collapsed](docs/screenshots/after-collapsed-panels.png)
+
+#### Settings menu
+
+![LaunchSpace settings menu with Appearance, backups, and Add panel](docs/screenshots/after-settings-menu.png)
+
+#### Recent searches
+
+![The Google search bar with Recent searches expanded](docs/screenshots/after-recent-searches.png)
+
+#### Appearance
+
+![Appearance controls for theme, wallpaper, spacing, icon size, and transparency](docs/screenshots/after-appearance.png)
+
+</details>
+
 ## Install in Brave
 
 1. Clone this repository or download it as a ZIP and extract it.
